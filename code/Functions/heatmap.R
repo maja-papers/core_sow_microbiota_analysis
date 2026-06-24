@@ -14,6 +14,10 @@ abundance_heatmap_generation <- function(
     # get metadata from phyloseq object
     metadata <- data.frame(sample_data(physeq_obj))
 
+    # add 1 to all counts to allow for clr transformation
+    otu_table_offset <- phyloseq::otu_table(otu_table(physeq_obj) + 1, taxa_are_rows = TRUE)
+    otu_table(physeq_obj) <- otu_table_offset
+
     # transform to get relative abundance
     relative_physeq_obj <- phyloseq::transform_sample_counts(physeq_obj, function(x) x / sum(x))
 
