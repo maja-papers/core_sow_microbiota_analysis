@@ -7,6 +7,7 @@ source("code/Functions/plot_utils.R")
 source("code/Functions/differential_abundance.R")
 source("code/Functions/PCoA_plot.R")
 source("code/Functions/dist_utils.R")
+source("code/Functions/box_plot_utils.R")
 
 
 # get phyloseq objetct
@@ -20,6 +21,7 @@ physeq_divided <- split_physeq_in_two(ps_species, feature = "sampling_stage", va
 physeq_lac <- physeq_divided[[1]]
 physeq_ges <- physeq_divided[[2]]
 
+# fig A & B
 # differentially abundance analysis on performance in lactation
 productivity3_lac <- ancom_2groups(
     physeq_obj = physeq_lac,
@@ -66,6 +68,7 @@ da_ges <- rabu_with_DA(productivity3_ges,
     legend_names = c("High >37.1", "Low <37.1")
 )
 
+# Fig C
 # get robust aitchison distance matrix
 robust_ait_full <- robust_ait(ps)
 
@@ -83,15 +86,95 @@ stage_performance_pcoa <- PCoA_plot_generation(
     plt_title = "",
     legend_title = "Performance groups",
     legend_pos = c(0.87, 0.11)
+) + coord_cartesian()
+
+
+# fig D
+# differentially abundant species across performance - extracted from productivity3_lac
+da_otus <- c("OTU803", "OTU2526", "OTU763", "OTU533", "OTU1421", "OTU950")
+
+# relative abundance
+ps_species_ra <- phyloseq::transform_sample_counts(ps_species, function(x) x / sum(x))
+
+
+# filter DA otus and add taxnames
+count_data <- data.frame(otu_table(ps_species_ra)) %>%
+    rownames_to_column("otu_id") %>%
+    filter(otu_id %in% da_otus) %>%
+    otu_id2tax_names_col(., "otu_id", ps_species_ra, "Species")
+
+# fix sample names to match with metadata sample names and transpose
+count_data_transposed <- count_data %>%
+    rename_with(~ stringr::str_replace(., "X", "")) %>%
+    rename_with(~ stringr::str_replace_all(., "\\.", "-")) %>%
+    t(.) %>%
+    as.data.frame() %>%
+    rownames_to_column("name")
+
+# get metadata column
+metadata <- data.frame(sample_data(ps_species_ra)) %>%
+    select(sampling_stage) %>%
+    rownames_to_column("name")
+
+# combine metadata with additional rows needed to match count data
+metadata_full <- bind_rows(
+    tibble(name = "otu_id", sampling_stage = NA),
+    metadata,
+    tibble(name = "tax_names", sampling_stage = "sampling_stage")
 )
 
-# add tags and adjust sizes for rabu plots
-stage_performance_pcoa <- stage_performance_pcoa + labs(tag = "C")
+# combine metadata and relative abundance data
+plot_data <- cbind(count_data_transposed, metadata_full$sampling_stage)
+
+# fix column names
+colnames(plot_data) <- as.character(plot_data[nrow(plot_data), ])
+plot_data <- plot_data[-nrow(plot_data), ] %>%
+    column_to_rownames("tax_names") %>%
+    rename_with(~ stringr::str_replace(., "_Gram-positive", "")) %>%
+    rename_with(~ stringr::str_replace(., "_bacterium", ""))
+
+# make counts numeric
+plot_data_numeric <- plot_data[-1, ] %>% mutate(across(-last_col(), as.numeric))
+
+# change dataformat to a long version
+plot_data_long <- plot_data_numeric %>%
+    rownames_to_column("sample_id") %>%
+    pivot_longer(
+        cols = -c(sample_id, sampling_stage),
+        names_to = "species",
+        values_to = "abundance"
+    ) %>%
+    mutate(species = gsub("_", " ", species))
+
+# make violin plots
+violin_plots <- violin_plotting_compare(metadata = plot_data_long, x = "sampling_stage", y = "abundance", fill = "sampling_stage", x_label = "Sampling stage", y_label = "Relative abundance", legend_pos = "", compare_list = list(
+    c("G109", "L21")
+), color_vector = c("stage_col"), legend_title = "Timepoint", facet = "species", facet_row = 3)
+
+violin_plots <- violin_plots +
+    theme(
+        strip.text.x = element_text(
+            size = 18,
+            face = "italic",
+            margin = margin(t = 50, b = 0)
+        ),
+        strip.background = element_blank()
+    ) +
+    scale_y_continuous(expand = expansion(mult = c(0.05, 0.05)))
+
+
+# add tags and adjust sizes for  plots
 da_ges <- da_ges + labs(tag = "A") + theme(aspect.ratio = 0.5)
 da_lac <- da_lac + labs(tag = "B") + theme(aspect.ratio = 0.5)
+stage_performance_pcoa <- stage_performance_pcoa + labs(tag = "C") + theme(plot.tag = element_text(size = 32, face = "plain"))
+violin_plots <- violin_plots + labs(tag = "D") + theme(plot.tag = element_text(size = 32, face = "plain"))
 
 # combine into one plot
-combined <- da_ges / da_lac / stage_performance_pcoa
+left_up <- da_ges / da_lac + plot_layout(guides = "collect")
+left_col <- (left_up / wrap_elements(full = stage_performance_pcoa)) + plot_layout(heights = c(1, 1, 3))
+combined <- left_col | plot_spacer() | violin_plots
+
+combined <- combined + plot_layout(widths = c(1, 0.01, 1))
 
 # save plot
 ggsave(

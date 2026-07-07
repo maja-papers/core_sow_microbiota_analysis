@@ -118,7 +118,9 @@ box_plotting_compare <- function(metadata, x, y, fill, x_label, y_label, legend_
         scale_color_brewer(palette = "Dark2") +
         scale_color_manual(values = eval(parse(text = color_vector))) +
         theme_alpha +
-        theme(legend.position = legend_pos)
+        theme(
+            legend.position = legend_pos
+        )
 
     if (is.factor(metadata[[fill]]) || is.character(metadata[[fill]])) {
         # Discrete scale
@@ -173,6 +175,76 @@ box_plotting_no_fill <- function(metadata, x, y, x_label, y_label) {
             y = y_label
         ) +
         theme_alpha
+
+    return(plt)
+}
+
+
+
+# function to plot a violinplot with filled points with pairwise comparison of means with more than two groups with a standard t-test.
+violin_plotting_compare <- function(metadata, x, y, fill, x_label, y_label, legend_pos, compare_list, color_vector, legend_title = fill, label_vector = NA, facet = NULL, facet_row = NULL) {
+    plt <-
+        metadata %>%
+        ggplot(aes_string(x = x, y = y)) +
+        # ggdist::stat_halfeye(
+        #     adjust = .5,
+        #     width = .6,
+        #     .width = 0,
+        #     justification = -.3,
+        #     point_colour = NA
+        # ) +
+        geom_point(aes_string(fill = fill),
+            shape = 21,
+            size = 2,
+            alpha = .6,
+            position = position_jitter(
+                seed = 1, width = .05
+            )
+        ) +
+        geom_boxplot(
+            alpha = 0,
+            width = 0.4
+        ) +
+        geom_violin(
+            alpha = 0.3,
+            width = 1,
+            aes_string(fill = fill)
+        ) +
+        ggpubr::stat_compare_means(
+            comparisons = compare_list, label = "p.format",
+            size = 6, method = "t.test", exact = FALSE, , hide.ns = TRUE,
+        ) +
+        labs(
+            x = x_label,
+            y = y_label
+        ) +
+        scale_color_brewer(palette = "Dark2") +
+        scale_color_manual(values = eval(parse(text = color_vector))) +
+        theme_alpha +
+        theme(
+            legend.position = legend_pos
+        ) +
+        facet_wrap(as.formula(paste("~", facet)), scales = "free_y", nrow = facet_row)
+
+
+    if (is.factor(metadata[[fill]]) || is.character(metadata[[fill]])) {
+        # Discrete scale
+        if (all(is.na(label_vector))) {
+            plt <- plt + scale_fill_discrete(
+                type = eval(parse(text = color_vector)),
+                name = paste0(legend_title, ":")
+            )
+        } else {
+            plt <- plt + scale_fill_discrete(
+                type = eval(parse(text = color_vector)),
+                name = paste0(legend_title, ":"),
+                labels = label_vector
+            )
+        }
+    } else {
+        # Continuous scale
+        plt <- plt + scale_fill_gradient(name = paste0(legend_title, ":"))
+    }
 
     return(plt)
 }
