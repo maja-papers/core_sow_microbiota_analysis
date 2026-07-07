@@ -43,7 +43,7 @@ define_core_microbiome <- function(ps_obj, rank) {
     # combine core otus with taxa info
     core_otus_with_tax <- core_otus %>%
         left_join(tax, by = "otu_id") %>%
-        select(c(otu_id, prevalence_proportion, "abundance_%", Family, Genus, Species))
+        select(c(otu_id, prevalence_proportion, "abundance_perc", Family, Genus, Species))
 
     return(core_otus_with_tax)
 }

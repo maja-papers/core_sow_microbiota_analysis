@@ -22,7 +22,7 @@ physeq_tax <- as.data.frame(tax_table(ps)) %>% rownames_to_column("otu_id")
 all_otu_abu_prev <- prevalence %>%
     left_join(total_abundance, by = "otu_id") %>%
     left_join(physeq_tax, by = "otu_id") %>%
-    rename("relative_abundance" = "abundance_%") %>%
+    rename("relative_abundance" = "abundance_perc") %>%
     select(Domain, Phylum, Class, Order, Family, Genus, Species, otu_id, prevalence, "relative_abundance", abundance_reads) %>%
     arrange(., desc(relative_abundance))
 

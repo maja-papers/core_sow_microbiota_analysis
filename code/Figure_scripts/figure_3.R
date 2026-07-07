@@ -17,7 +17,7 @@ lactation_only_species <- anti_join(core_lactation_species, core_gestation_speci
 shared <- inner_join(core_gestation_species, core_lactation_species, by = "Species")
 
 # select only relevant columns
-shared <- shared %>% select("Family.x", "Genus.x", "Species", "otu_id.x", "prevalence_proportion.x", "prevalence_proportion.y", "abundance_%.x", "abundance_%.y")
+shared <- shared %>% select("Family.x", "Genus.x", "Species", "otu_id.x", "prevalence_proportion.x", "prevalence_proportion.y", "abundance_perc.x", "abundance_perc.y")
 
 # define column names and rename
 column_names <- c("Family", "Genus", "Species", "OTU id", "Prevalence G109", "Prevalence L21", "Relative abundance G109", "Relative abundance L21")

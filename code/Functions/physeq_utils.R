@@ -60,7 +60,7 @@ get_abundance <- function(ps_obj) {
         as.data.frame() %>%
         rownames_to_column("otu_id") %>%
         rename(abundance_reads = ".") %>%
-        mutate("abundance_%" = round(abundance_reads / total_reads * 100, 2))
+        mutate("abundance_perc" = round(abundance_reads / total_reads * 100, 2))
 
     return(abundance)
 }
