@@ -77,7 +77,7 @@ stage_performance_pcoa <- PCoA_plot_generation(
     physeq_obj = ps,
     dist = robust_ait_full,
     fill_var = "enterotypes4",
-    shape_vector = rep(c(21), 4),
+    shape_vector = c(22, 23, 24, 25),
     color_vector = stage_performance_col,
     label_vector = c(
         "Gestation_good" = "Gestation High, n=18", "Gestation_bad" = "Gestation Low, n=97",
