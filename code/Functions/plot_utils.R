@@ -25,6 +25,10 @@ prod_col_3 <- c("#2c7bb6", "#ffca3a", "#d7191c")
 stage_col <- c("#e66101", "#5e3c99")
 probiotic_col <- c("#e9c46a", "#2c7bb6")
 
-country_col <- universal_colors_10[c(1, 2, 4, 6, 9, 10)]
+country_col <- c("#000000", universal_colors_10[c(2, 4, 6, 9, 10)])
 
 stage_performance_col <- c("#fdb863", "#e66101", "#b2abd2", "#5e3c99")
+
+ges_core_col <- c(universal_colors_10[c(1, 2)], "#12A30D", universal_colors_10[c(4, 5, 6, 7)], "#e9b89b", universal_colors_10[9], "#e9b89b", "#e9b89b", "#e9b89b", "#e9b89b", "#e9b89b", universal_colors_10[c(5, 6)], "#e9b89b", universal_colors_10[8], "#e9b89b", universal_colors_10[10], "#e9b89b", universal_colors_10[2], "#e9b89b", "#e9b89b")
+
+lac_core_col <- c(universal_colors_10[c(1, 2, 6, 5, 9)], "#12A30D", universal_colors_10[c(2, 4, 6, 7, 10)], universal_colors_10[8], "#b2a8cb", universal_colors_10[5], "#b2a8cb", "#b2a8cb")
