@@ -145,16 +145,17 @@ box_plotting_compare <- function(metadata, x, y, fill, x_label, y_label, legend_
 }
 
 # function to plot a transparent boxplot with unfilled points and half violin plot showing the distribution on the right side of the boxplot. Comparing means with a standard t-test.
-box_plotting_no_fill <- function(metadata, x, y, x_label, y_label) {
+box_plotting_empty_fill <- function(metadata, x, y, x_label, y_label, color_vector) {
     plt <-
         metadata %>%
-        ggplot(aes_string(x = x, y = y)) +
+        ggplot(aes_string(x = x, y = y, color = x)) +
         ggdist::stat_halfeye(
             adjust = .5,
             width = .6,
             .width = 0,
             justification = -.3,
-            point_colour = NA
+            point_colour = NA,
+            aes(fill = !!sym(x))
         ) +
         geom_point(
             shape = 21,
@@ -174,7 +175,10 @@ box_plotting_no_fill <- function(metadata, x, y, x_label, y_label) {
             x = x_label,
             y = y_label
         ) +
-        theme_alpha
+        scale_color_manual(values = eval(parse(text = color_vector))) +
+        scale_fill_manual(values = eval(parse(text = color_vector))) +
+        theme_alpha +
+        theme(legend.position = "none")
 
     return(plt)
 }
