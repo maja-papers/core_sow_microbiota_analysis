@@ -131,7 +131,29 @@ metadata <- metadata %>%
         as.character(GD019_feed_formulation_major_ingredients) == as.character(LD21_feed_formulation_major_ingredients) ~ "no_change",
         as.character(GD019_feed_formulation_major_ingredients) != as.character(LD21_feed_formulation_major_ingredients) ~ "change",
         is.na(GD019_feed_formulation_major_ingredients) | is.na(LD21_feed_formulation_major_ingredients) ~ NA_character_
-    ))
+    )) %>%
+    mutate(
+        feed_corn =
+            case_when(
+                str_detect(LD21_feed_formulation_major_ingredients, regex("corn", ignore_case = TRUE)) &
+                    sampling_stage == "L21" ~ "corn",
+                str_detect(GD019_feed_formulation_major_ingredients, regex("corn", ignore_case = TRUE)) &
+                    sampling_stage == "G109" ~ "corn",
+                sampling_stage == "L21" & is.na(LD21_feed_formulation_major_ingredients) | sampling_stage == "G109" & is.na(GD019_feed_formulation_major_ingredients) ~ NA_character_,
+                TRUE ~ "0"
+            )
+    ) %>%
+    mutate(
+        feed_soy =
+            case_when(
+                str_detect(LD21_feed_formulation_major_ingredients, regex("soy", ignore_case = TRUE)) &
+                    sampling_stage == "L21" ~ "soy",
+                str_detect(GD019_feed_formulation_major_ingredients, regex("soy", ignore_case = TRUE)) &
+                    sampling_stage == "G109" ~ "soy",
+                sampling_stage == "L21" & is.na(LD21_feed_formulation_major_ingredients) | sampling_stage == "G109" & is.na(GD019_feed_formulation_major_ingredients) ~ NA_character_,
+                TRUE ~ "0"
+            )
+    )
 
 # make sample_id as row names for phyloseq generation
 metadata <- metadata %>%
