@@ -1,43 +1,50 @@
-library(phyloseq)
-
-source("code/Functions/physeq_utils.R")
+source("code/Functions/core_vs_performance.R")
 source("code/Functions/plot_utils.R")
-source("code/Functions/differential_abundance.R")
+source("code/Functions/box_plot_utils.R")
 
 # get phyloseq object
 load("data/physeq_objects_filt0.1.RData")
 
-# aglommerate in species level
-ps_species <- phyloseq::tax_glom(ps, "Species")
+# get lactation core mean abundances
+lactation_core_means <- core_mean_occurence_vs_performance(ps_lactation)
+lactation_mean_core <- lactation_core_means[1]
+lactation_outlier_core <- lactation_core_means[2]
 
-# run differential analysis on sampling stage taking Country into account
-sampling_country <- ancom_2groups(
-    physeq_obj = ps_species,
-    formula = "Country + sampling_stage",
-    group = "sampling_stage",
-    positive_direction = "DA in lactation",
-    negative_direction = "DA in gestation",
-    rank = "Species"
-)
+# get gestation core mean abundances
+gestation_core_means <- core_mean_occurence_vs_performance(ps_gestation)
+gestation_mean_core <- gestation_core_means[1]
+gestation_outlier_core <- gestation_core_means[2]
 
-# plot relative abunance of DA species
-DA_rabu_sampling_stage <- rabu_with_DA(
-    DA_res = sampling_country,
-    lfc_col = "lfc_sampling_stageL21",
-    predictor = "sampling_stage",
-    val1 = "L21",
-    val = "G109",
-    filt_threshold = 0.005,
-    colors = stage_col,
-    physeq_obj = ps_species,
-    legend_title = "Sampling stage"
+# combine gestation and lactation with mean abundances
+good_samples <- bind_rows(gestation_mean_core, lactation_mean_core) %>%
+    mutate(core_type = "Conforming")
+
+# combine gestation and lactation with outlier abundances
+bad_samples <- bind_rows(gestation_outlier_core, lactation_outlier_core) %>%
+    mutate(core_type = "Divergent")
+
+# combine alle samples
+all_samples <- bind_rows(good_samples, bad_samples)
+
+# boxplot of all samples
+core_profile_comparison <- box_plotting_compare(
+    metadata = all_samples,
+    x = "core_type",
+    y = "no_piglets_weaned_per_year_sow_not_for_gilts",
+    fill = "no_piglets_weaned_per_year_sow_not_for_gilts_index",
+    x_label = "Core profile",
+    y_label = "No. piglets weaned (sow/year)",
+    legend_pos = "right",
+    compare_list = list(c("Conforming", "Divergent")),
+    color_vector = c("prod_col_3"),
+    legend_title = "No. piglets weaned (sow/year)"
 )
 
 # save plot
 ggsave(
     file = "Figures/figure_S10.png",
-    plot = DA_rabu_sampling_stage,
-    height = 600,
-    width = 700,
+    plot = core_profile_comparison,
+    height = 400,
+    width = 350,
     units = "mm"
 )

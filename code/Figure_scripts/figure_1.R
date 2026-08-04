@@ -1,55 +1,101 @@
+library(tidyverse)
+library(phyloseq)
 library(patchwork)
-source("code/Functions/PCoA_plot.R")
-source("code/Functions/dist_utils.R")
+source("code/Functions/plot_utils.R")
 
-# get phyloseq obj
+make_density_plot <- function(data, x_val, x_lab) {
+    ggplot(data, aes(x = {{ x_val }})) +
+        stat_density(fill = prod_col_2[2], alpha = 0.5) +
+        facet_wrap(~farm_number, ncol = 1) +
+        labs(
+            x = x_lab,
+            y = "Density"
+        ) +
+        theme_minimal() +
+        theme(strip.text = element_blank(), panel.grid.minor = element_blank()) +
+        scale_y_continuous(position = "right")
+}
+
+make_bar_plot <- function(data, x_lab) {
+    ggplot(data, aes(x = as.factor(parity))) +
+        geom_bar(fill = universal_colors_10[3], alpha = 0.4) +
+        facet_wrap(~farm_number, ncol = 1) +
+        labs(
+            x = x_lab,
+            y = "No of Sows"
+        ) +
+        theme_classic() +
+        theme(strip.text = element_blank()) +
+        scale_x_discrete(position = "top") +
+        guides(fill = FALSE)
+}
+
+# get phyloseq object
 load("data/physeq_objects_filt0.1.RData")
 
-# get distance matric with robust aitchison
-robust_ait_full <- robust_ait(ps)
+# get metadata from lactation and gestation samples
+metadata_lac <- data.frame(sample_data(ps_lactation))
+metadata_ges <- data.frame(sample_data(ps_gestation))
 
-# create pcoa plot for country
-country_pcoa <- PCoA_plot_generation(
-    physeq_obj = ps,
-    dist = robust_ait_full,
-    fill_var = "Country",
-    shape_vector = c(1, 24, 22, 23, 21, 25),
-    color_vector = country_col,
-    label_vector = c(Denmark = "Denmark, n=46, farms=2", Spain = "Spain, n=93,
-                                    farms=4", Netherlands = "Netherlands, n=96, farms=4", France = "France, n=58,
-                                    farms=2", UK = "UK, n=84, farms=3", Germany = "Germany, n=24, farms=1"),
-    plt_title = "",
-    legend_title = "Country",
-    legend_pos = c(0.87, 0.11)
-)
+# get number of sows per farm - gestation
+ges_farm_count <- metadata_ges %>%
+    group_by(farm_number) %>%
+    count(sampling_stage) %>%
+    select(farm_number, n) %>%
+    rename("G109" = "n")
 
-# add tag and title
-country_pcoa <- country_pcoa + labs(tag = "A) Country") + theme(plot.tag.position = c(0.55, 0.98))
+# get feed information - gestation
+ges_feed <- metadata_ges %>%
+    select(farm_number, GD019_feed_formulation_major_ingredients) %>%
+    unique()
 
-# create pcoa plot for sampling stage
-sampling_pcoa <- PCoA_plot_generation(
-    physeq_obj = ps,
-    dist = robust_ait_full,
-    fill_var = "sampling_stage",
-    shape_vector = c(21, 24),
-    color_vector = stage_col,
-    label_vector = c(L21 = "Lactation day 21, n=197", G109 = "Gestation day 109, n=204"),
-    plt_title = "",
-    legend_title = "Stage in reproductive cycle",
-    legend_pos = c(0.85, 0.05)
-)
+# combine sow per farm and feed information - gestation
+ges_farm_feed <- ges_farm_count %>% left_join(ges_feed, by = "farm_number")
 
-# add tag and title
-sampling_pcoa <- sampling_pcoa + labs(tag = "B) Stage in Reproductive Cycle") + theme(plot.tag.position = c(0.55, 0.98))
+# get number of sows per farm - lactation
+lac_farm_count <- metadata_lac %>%
+    group_by(farm_number) %>%
+    count(sampling_stage) %>%
+    select(farm_number, n) %>%
+    rename("L21" = "n")
 
-# combine into one plot
-combined <- (country_pcoa + sampling_pcoa)
+# get feed information - lactation
+lac_feed <- metadata_lac %>%
+    select(farm_number, LD21_feed_formulation_major_ingredients) %>%
+    unique()
 
-# save plot
-ggsave(
-    filename = "Figures/Figure1.png",
-    plot(combined),
-    height = 300,
-    width = 550,
+# combine sow per farm and feed information - lactation
+lac_farm_feed <- lac_farm_count %>%
+    left_join(lac_feed, by = "farm_number") %>%
+    data.frame()
+
+# table with farm id and number of sows per timepoint
+farmwise_info <- cbind(ges_farm_feed, lac_farm_feed %>% select("L21", "LD21_feed_formulation_major_ingredients")) %>% select(1, 2, 4, 3, 5)
+
+# save table
+write_tsv(farmwise_info, "Figures/figure_1_table.tsv")
+
+# get performance data create density plot
+performance_data_per_farm <- metadata_ges %>%
+    select(farm_number, no_piglets_weaned_per_year_sow_not_for_gilts)
+
+# create density plot
+farm_performance_density <- make_density_plot(data = performance_data_per_farm, x_val = no_piglets_weaned_per_year_sow_not_for_gilts, x_lab = "No piglets weaned/sow/year")
+
+# get parity data
+parity_ges <- metadata_ges %>%
+    select(farm_number, parity)
+
+# create bar plot
+farm_parity <- make_bar_plot(data = parity_ges, x_lab = "Parity")
+
+# combine plots into one figure
+combined_fig <- farm_parity | farm_performance_density
+
+# save fig
+ggsave(combined_fig,
+    file = "Figures/figure_1.png",
+    height = 400,
+    width = 250,
     units = "mm"
 )

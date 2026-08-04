@@ -1,69 +1,57 @@
-library(phyloseq)
-library(microViz)
 library(patchwork)
-
-source("code/Functions/dist_utils.R")
 source("code/Functions/PCoA_plot.R")
-source("code/Functions/physeq_utils.R")
+source("code/Functions/dist_utils.R")
 
-# get phyloseq object
+# get phyloseq obj
 load("data/physeq_objects_filt0.1.RData")
 
-# get metadata from phyloseq object
-metadata <- data.frame(sample_data(ps))
+# get distance matric with robust aitchison
+robust_ait_full <- robust_ait(ps)
 
-# split phyloseq object on diet_change
-split_result_diet <- split_physeq_in_two(ps, feature = "diet_change", value1 = "no_change", value2 = "change")
-ps_no_change <- split_result_diet$physeq_1
-ps_change <- split_result_diet$physeq_2
-
-# plot pcoa of with diet change with fill on sampling stage
-pcoa_change <- PCoA_plot_generation(
-    ps_change,
-    dist = robust_ait(ps_change),
-    fill_var = "sampling_stage",
-    shape_vector = c(21, 24),
-    color_vector = stage_col,
-    label_vector = c(L21 = "Lactation day 21", G109 = "Gestation day 109"),
+# create pcoa plot for parity
+parity_pcoa <- PCoA_plot_generation(
+    physeq_obj = ps,
+    dist = robust_ait_full,
+    fill_var = "parity_index",
+    shape_vector = rep(c(21), 5),
+    color_vector = universal_colors_10[c(3, 4, 6, 9, 10)],
+    label_vector = c("1" = "1, n=117", "2" = "2, n=66", "3" = "3, n=69", "4" = "4, n=61", ">5" = ">5, n=85"),
     plt_title = "",
-    legend_title = "Sampling Stage"
+    legend_title = "Parity",
+    legend_pos = c(0.90, 0.10)
 )
 
-# add tag and position
-pcoa_change <- pcoa_change +
-    labs(tag = "A) Sampling stage with major ingredients change") +
-    theme(plot.tag.position = c(0.41, 0.99))
+# add tag and title
+parity_pcoa <- parity_pcoa +
+    labs(tag = "A) Parity") +
+    theme(plot.tag.position = c(0.55, 0.98))
 
-# plot pcoa of with no diet change with fill on sampling stage
-pcoa_no_change <- PCoA_plot_generation(
-    ps_no_change,
-    dist = robust_ait(ps_no_change),
-    fill_var = "sampling_stage",
-    shape_vector = c(21, 24),
-    color_vector = stage_col,
-    label_vector = c(L21 = "Lactation day 21", G109 = "Gestation day 109"),
+# create pcoa plot for probiotics
+probiotics_pcoa <- PCoA_plot_generation(
+    physeq_obj = ps,
+    dist = robust_ait_full,
+    fill_var = "probiotic_any_binary",
+    shape_vector = rep(c(21), 2),
+    color_vector = probiotic_col,
+    label_vector = c("0" = "No, n=229", "1" = "Yes, n=148"),
     plt_title = "",
-    legend_title = "Sampling Stage"
+    legend_title = "Probiotic usage",
+    legend_pos = c(0.89, 0.05)
 )
 
-# add tag and position
-pcoa_no_change <- pcoa_no_change +
-    labs(tag = " B) Sampling stage with no major ingredients change") +
-    theme(plot.tag.position = c(0.34, 0.99))
+# add tag and title
+probiotics_pcoa <- probiotics_pcoa +
+    labs(tag = "B) Probiotic Usage") +
+    theme(plot.tag.position = c(0.55, 0.98))
 
 # combine into one plot
-combined_pc12 <- pcoa_change + pcoa_no_change + plot_annotation(
-    # tag_levels = "A",
-    theme = theme(
-        plot.title = element_text(size = 34)
-    )
-) + plot_layout(guides = "collect")
+combined <- (parity_pcoa + probiotics_pcoa)
 
 # save plot
 ggsave(
-    filename = "Figures/figure_S7.png",
-    plot(combined_pc12),
+    filename = "Figures/Figure_S7.png",
+    plot(combined),
     height = 300,
-    width = 550,
+    width = 500,
     units = "mm"
 )

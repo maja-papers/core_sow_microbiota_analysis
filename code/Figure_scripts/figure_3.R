@@ -1,41 +1,69 @@
-library(tidyverse)
-source("code/Functions/plot_utils.R")
-source("code/Functions/core_microbiome.R")
-source("code/Functions/treemap_plot.R")
+library(phyloseq)
+library(microViz)
+library(patchwork)
+
+source("code/Functions/dist_utils.R")
+source("code/Functions/PCoA_plot.R")
+source("code/Functions/physeq_utils.R")
+
 # get phyloseq object
 load("data/physeq_objects_filt0.1.RData")
 
-# define core species in gestation/lactation
-core_lactation_species <- define_core_microbiome(ps_lactation, "Species")
-core_gestation_species <- define_core_microbiome(ps_gestation, "Species")
+# get metadata from phyloseq object
+metadata <- data.frame(sample_data(ps))
 
-# genus level treemaps - fig3A
-lactation_map <- tree_map(ps_lactation, "Genus", lac_core_col, core_lactation_species, "Lactation core", "Figures/figure3A_lac.png")
-gestation_map <- tree_map(ps_gestation, "Genus", ges_core_col, core_gestation_species, "Gestation core", "Figures/figure3A_ges.png")
+# split phyloseq object on diet_change
+split_result_diet <- split_physeq_in_two(ps, feature = "diet_change", value1 = "no_change", value2 = "change")
+ps_no_change <- split_result_diet$physeq_1
+ps_change <- split_result_diet$physeq_2
 
-# creating the table and venn diagram - fig3B
-# define sampling stage specific species
-gestation_only_species <- anti_join(core_gestation_species, core_lactation_species, by = "Species")
-lactation_only_species <- anti_join(core_lactation_species, core_gestation_species, by = "Species")
+# plot pcoa of with diet change with fill on sampling stage
+pcoa_change <- PCoA_plot_generation(
+    ps_change,
+    dist = robust_ait(ps_change),
+    fill_var = "sampling_stage",
+    shape_vector = c(21, 24),
+    color_vector = stage_col,
+    label_vector = c(L21 = "Lactation day 21", G109 = "Gestation day 109"),
+    plt_title = "",
+    legend_title = "Sampling Stage"
+)
 
-# define shared species
-shared <- inner_join(core_gestation_species, core_lactation_species, by = "Species")
+# add tag and position
+pcoa_change <- pcoa_change +
+    labs(tag = "A) Sampling stage with major ingredients change") +
+    theme(plot.tag.position = c(0.41, 0.99))
 
-# select only relevant columns
-shared <- shared %>% select("Family.x", "Genus.x", "Species", "otu_id.x", "prevalence_proportion.x", "prevalence_proportion.y", "abundance_perc.x", "abundance_perc.y")
+# plot pcoa of with no diet change with fill on sampling stage
+pcoa_no_change <- PCoA_plot_generation(
+    ps_no_change,
+    dist = robust_ait(ps_no_change),
+    fill_var = "sampling_stage",
+    shape_vector = c(21, 24),
+    color_vector = stage_col,
+    label_vector = c(L21 = "Lactation day 21", G109 = "Gestation day 109"),
+    plt_title = "",
+    legend_title = "Sampling Stage"
+)
 
-# define column names and rename
-column_names <- c("Family", "Genus", "Species", "OTU id", "Prevalence G109", "Prevalence L21", "Relative abundance G109", "Relative abundance L21")
-colnames(shared) <- column_names
+# add tag and position
+pcoa_no_change <- pcoa_no_change +
+    labs(tag = " B) Sampling stage with no major ingredients change") +
+    theme(plot.tag.position = c(0.34, 0.99))
 
-# create tsv files
-write_tsv(lactation_only_species, "Figures/table_fig3_lactation.tsv")
-write_tsv(gestation_only_species, "Figures/table_fig3_gestation.tsv")
-write_tsv(shared, "Figures/table_fig3_shared.tsv")
+# combine into one plot
+combined_pc12 <- pcoa_change + pcoa_no_change + plot_annotation(
+    # tag_levels = "A",
+    theme = theme(
+        plot.title = element_text(size = 34)
+    )
+) + plot_layout(guides = "collect")
 
-# get species as a list for each core
-l_species <- core_lactation_species %>% pull(Species)
-g_species <- core_gestation_species %>% pull(Species)
-
-# plot venn diagram
-plot_venn_diagram_2sets(l_species, "Lactation", g_species, "Gestation", out_path = "Figures/figure3B.png")
+# save plot
+ggsave(
+    filename = "Figures/figure3.png",
+    plot(combined_pc12),
+    height = 300,
+    width = 550,
+    units = "mm"
+)

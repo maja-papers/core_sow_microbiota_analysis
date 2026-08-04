@@ -1,61 +1,93 @@
 library(patchwork)
+library(vegan)
+library(otuSummary)
+source("code/Functions/box_plot_utils.R")
+source("code/Functions/physeq_utils.R")
 source("code/Functions/plot_utils.R")
-source("code/Functions/dist_utils.R")
-source("code/Functions/PCoA_plot.R")
+source("code/Functions/differential_abundance.R")
 
 # get phyloseq object
 load("data/physeq_objects_filt0.1.RData")
 
+# Plot A)
+# get sample data and otu counts from phyloseq obj
+metadata <- data.frame(sample_data(ps))
+otu_counts <- data.frame(otu_table(ps))
 
-#  get distance matrix for gestation and lactation in robust aitchison
-ra_lac <- robust_ait(ps_lactation)
-ra_ges <- robust_ait(ps_gestation)
+# set seed and rarefy to the size of smallest sample
+set.seed(238)
+min_sample_size <- min(colSums(otu_counts))
+otu_counts_rarefied <- vegan::rrarefy(t(otu_counts), sample = min_sample_size)
 
-# plot  pcoa for performance in gestation
-weaned_per_year_ges_pcoa <- PCoA_plot_generation(
-    physeq_obj = ps_gestation,
-    dist = ra_ges,
-    fill_var = "no_piglets_weaned_per_year_sow_not_for_gilts_index",
-    shape_vector = c(21, 22, 24),
-    color_vector = prod_col_3,
-    label_vector = c("<28.4" = "Low, n=21", ">37.1" = "High, n=18", "28.4 <= x <= 37.1" = "Medium, n=76"),
-    plt_title = "",
-    legend_title = "No. weaned piglets/sow/year",
-    legend_pos = c(0.83, 0.08)
+# calculate alpha diversity measures
+alpha_all <- otuSummary::alphaDiversity(otu_counts_rarefied, siteInCol = FALSE)
+
+# add observed and shannon diversity measures to the metadata
+metadata$alpha_observed <- alpha_all$allBio$observed
+metadata$alpha_shannon <- alpha_all$allBio$shannon
+
+# plot shannon data
+shannon_plt <- box_plotting_empty_fill(
+    metadata = metadata,
+    x = "sampling_stage",
+    y = "alpha_shannon",
+    x_label = "",
+    y_label = "Shannon's diversity index",
+    color_vector = "c(stage_col)"
 )
 
-# add tag and postition
-weaned_per_year_ges_pcoa <- weaned_per_year_ges_pcoa + labs(tag = "A) Gestation") + theme(plot.tag.position = c(0.55, 0.98))
-
-# plot  pcoa for performance in lactation
-weaned_per_year_lac_pcoa <- PCoA_plot_generation(
-    physeq_obj = ps_lactation,
-    dist = ra_lac,
-    fill_var = "no_piglets_weaned_per_year_sow_not_for_gilts_index",
-    shape_vector = c(21, 22, 24),
-    color_vector = prod_col_3,
-    label_vector = c("<28.4" = "Low, n=18", ">37.1" = "High, n=17", "28.4 <= x <= 37.1" = "Medium, n=76"),
-    plt_title = "",
-    legend_title = "No. weaned piglets/sow/year",
-    legend_pos = c(0.83, 0.08)
+# plot observed
+observed_plt <- box_plotting_empty_fill(
+    metadata = metadata,
+    x = "sampling_stage",
+    y = "alpha_observed",
+    x_label = "",
+    y_label = "Observed OTUs",
+    color_vector = "c(stage_col)"
 )
 
-# add tag and postition
-weaned_per_year_lac_pcoa <- weaned_per_year_lac_pcoa + labs(tag = "B) Lactation") + theme(plot.tag.position = c(0.55, 0.98))
+# Plot B)
+# aglommerate in species level
+ps_species <- phyloseq::tax_glom(ps, "Species")
 
-# combine into one plot
-performance_combined <- weaned_per_year_ges_pcoa + weaned_per_year_lac_pcoa + plot_annotation(
-    title = "Perfomance's link to microbial composition",
-    theme = theme(
-        plot.title = element_text(size = 34)
-    )
+# run differential analysis on sampling stage taking Country into account
+sampling_country <- ancom_2groups(
+    physeq_obj = ps_species,
+    formula = "Country + sampling_stage",
+    group = "sampling_stage",
+    positive_direction = "DA in lactation",
+    negative_direction = "DA in gestation",
+    rank = "Species"
 )
+
+# plot relative abunance of DA species
+DA_rabu_sampling_stage <- rabu_with_DA(
+    DA_res = sampling_country,
+    lfc_col = "lfc_sampling_stageL21",
+    predictor = "sampling_stage",
+    val1 = "L21",
+    val = "G109",
+    filt_threshold = 0.005,
+    colors = stage_col,
+    physeq_obj = ps_species,
+    legend_title = "Sampling stage"
+)
+
+
+# combine plots
+shannon_plt <- shannon_plt + labs(tag = "A") + theme(plot.tag = element_text(size = 32, face = "plain"))
+observed_plt <- observed_plt
+
+DA_rabu_sampling_stage <- DA_rabu_sampling_stage + labs(tag = "B")
+
+alpha_part <- shannon_plt | observed_plt
+combined_plots <- ((shannon_plt | observed_plt) | DA_rabu_sampling_stage) + plot_layout(widths = c(0.15, 0.15, 0.65))
 
 # save plot
 ggsave(
-    filename = "Figures/Figure4.png",
-    plot(performance_combined),
-    height = 300,
-    width = 550,
+    file = "Figures/figure4.png",
+    plot = combined_plots,
+    height = 400,
+    width = 750,
     units = "mm"
 )

@@ -1,51 +1,50 @@
-library(tidyverse)
+library(microViz)
 library(phyloseq)
-library(vegan)
-library(otuSummary)
+library(ggVennDiagram)
 
-source("code/Functions/box_plot_utils.R")
 source("code/Functions/plot_utils.R")
 
 # get phyloseq object
 load("data/physeq_objects_filt0.1.RData")
 
-# get metadata and otu counts from phyloseq obj
-metadata <- data.frame(sample_data(ps))
-otu_counts <- data.frame(otu_table(ps))
+# define species in each country
+dk_species <- microViz::ps_filter(ps, Country == "Denmark") %>%
+    phyloseq::tax_table(.) %>%
+    data.frame(.) %>%
+    pull("Species")
+ge_species <- microViz::ps_filter(ps, Country == "Germany") %>%
+    phyloseq::tax_table(.) %>%
+    data.frame(.) %>%
+    pull("Species")
+fr_species <- microViz::ps_filter(ps, Country == "France") %>%
+    phyloseq::tax_table(.) %>%
+    data.frame(.) %>%
+    pull("Species")
+nl_species <- microViz::ps_filter(ps, Country == "Netherlands") %>%
+    phyloseq::tax_table(.) %>%
+    data.frame(.) %>%
+    pull("Species")
+uk_species <- microViz::ps_filter(ps, Country == "UK") %>%
+    phyloseq::tax_table(.) %>%
+    data.frame(.) %>%
+    pull("Species")
+es_species <- microViz::ps_filter(ps, Country == "Spain") %>%
+    phyloseq::tax_table(.) %>%
+    data.frame(.) %>%
+    pull("Species")
 
-# set seed and rarefy to count of lowest sample
-set.seed(238)
-min_sample_size <- min(colSums(otu_counts))
-otu_counts_rarefied <- vegan::rrarefy(t(otu_counts), sample = min_sample_size)
+# create species and names list
+species_sets <- list(dk_species, ge_species, fr_species, nl_species, uk_species, es_species)
+country_names <- c("Denmark", "Germany", "France", "Netherlands", "UK", "Spain")
 
-# calculate alpha diversity measures
-alpha_all <- otuSummary::alphaDiversity(otu_counts_rarefied, siteInCol = FALSE)
-
-# add shannon metrics to metadata
-metadata$alpha_shannon <- alpha_all$allBio$shannon
-
-# create boxplot compareing shannong index across countries
-country_shannon_plt <- box_plotting_compare(
-    metadata,
-    x = "country_code",
-    y = "alpha_shannon",
-    fill = "country_code",
-    x_label = "Country",
-    y_label = "Shannon",
-    compare_list = list(
-        c("UK", "DE"), c("UK", "DK"), c("UK", "ES"), c("UK", "FR"), c("UK", "NL"), c("NL", "DE"), c("NL", "DK"),
-        c("NL", "ES"), c("NL", "FR"), c("DE", "FR"), c("DK", "FR"), c("ES", "FR"), c("ES", "DE"), c("ES", "DK"),
-        c("DE", "DK")
-    ),
-    color_vector = c("universal_colors_10[c(1, 2, 4, 6, 10, 9)]"),
-    legend_pos = "none"
+# create venn diagram
+species_overlap_country <- ggVennDiagram(species_sets,
+    category.names = country_names,
+    label = "count",
+    set_color = country_col,
+    label_alpha = 0,
+    label_color = "#827f7f"
 )
 
 # save plot
-ggsave(
-    file = "Figures/figure_S4.png",
-    plot = country_shannon_plt,
-    height = 300,
-    width = 350,
-    units = "mm"
-)
+ggsave(filename = "Figures/figure_S4.png", species_overlap_country)

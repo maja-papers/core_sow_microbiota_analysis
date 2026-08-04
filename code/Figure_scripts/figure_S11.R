@@ -1,43 +1,67 @@
+library(tidyverse)
 library(phyloseq)
 
-source("code/Functions/physeq_utils.R")
-source("code/Functions/differential_abundance.R")
+source("code/Functions/box_plot_utils.R")
+source("code/Functions/dist_utils.R")
+source("code/Functions/PCoA_plot.R")
 
 # get phyloseq object
 load("data/physeq_objects_filt0.1.RData")
 
-# aglommerate to genus level
-ps_genus <- phyloseq::tax_glom(ps, "Genus")
+# get robust aitchison distance matrices
+ra_lac <- robust_ait(ps_lactation)
 
-# differential abundance analysis on sampling stage taking country into account
-sampling_country_genus <- ancom_2groups(
-    physeq_obj = ps_genus,
-    formula = "Country + sampling_stage",
-    group = "sampling_stage",
-    positive_direction = "DA in lactation",
-    negative_direction = "DA in gestation",
-    rank = "Genus"
+
+# create pcoa plot for temperature in lactation unit
+temp_lac_pcoa <- PCoA_plot_generation(
+    physeq_obj = ps_lactation,
+    dist = ra_lac,
+    fill_var = "LD21_temp_lactation_unit_index",
+    shape_vector = rep(c(21), 3),
+    color_vector = c("#1982c4", "#ffca3a", "#d70e17"),
+    label_vector = c(
+        "<=22" = "Low, <=22, n=48",
+        ">25" = "High, >25 , n=78",
+        "22 < x <= 25" = "Medium, 22 < x <= 25, n=66"
+    ),
+    plt_title = "",
+    legend_title = "Temperature in lactation unit",
+    legend_pos = c(0.83, 0.06)
 )
 
-# create relative abundance plot
-DA_rabu_sampling_stage <- rabu_with_DA(
-    DA_res = sampling_country_genus,
-    lfc_col = "lfc_sampling_stageL21",
-    predictor = "sampling_stage",
-    val1 = "L21",
-    val = "G109",
-    filt_threshold = 0.005,
-    colors = stage_col,
-    physeq_obj = ps_genus,
-    legend_title = "Sampling stage",
-    type = "genus"
+temp_lac_pcoa <- temp_lac_pcoa +
+    labs(tag = "A) Microbial composition") +
+    theme(plot.tag.position = c(0.55, 0.98))
+
+
+# get metadata from phyloseq object
+metadata <- data.frame(sample_data(ps))
+
+# create boxplot comparing performance across temperatures in lactation
+productivity_temp_lac_plt <- box_plotting_compare(
+    metadata %>% filter(!is.na(no_piglets_weaned_per_year_sow_not_for_gilts), sampling_stage == "L21"),
+    x = "LD21_temp_lactation_unit_index",
+    y = "no_piglets_weaned_per_year_sow_not_for_gilts",
+    fill = "no_piglets_weaned_per_year_sow_not_for_gilts_index",
+    x_label = "Temperature in lactation unit",
+    y_label = "Performance",
+    legend_title = "Weaned piglets/sow/year",
+    compare_list = list(c("<=22", ">25"), c("<=22", "22 < x <= 25"), c(">25", "22 < x <= 25")),
+    legend_pos = "right",
+    color_vector = c("prod_col_3"),
+    label_vector = c("<28.4" = "Low", "28.4 <= x <= 37.1" = "Medium", ">37.1" = "High")
 )
+productivity_temp_lac_plt <- productivity_temp_lac_plt +
+    labs(tag = "B) Performance across temperature") +
+    theme(plot.tag.position = c(0.55, 0.98))
+
+temp_combined <- temp_lac_pcoa + productivity_temp_lac_plt
 
 # save plot
 ggsave(
-    file = "Figures/figure_S11.png",
-    plot = DA_rabu_sampling_stage,
-    height = 500,
-    width = 600,
+    filename = "Figures/figure_S11.png",
+    plot(temp_combined),
+    height = 300,
+    width = 550,
     units = "mm"
 )

@@ -1,38 +1,52 @@
-source("code/Functions/plot_utils.R")
-source("code/Functions/heatmap.R")
+library(patchwork)
+source("code/Functions/PCoA_plot.R")
+source("code/Functions/dist_utils.R")
 
-# get phyloseq object
+# get phyloseq obj
 load("data/physeq_objects_filt0.1.RData")
 
-# get metadata from phyloseq object
-metadata <- data.frame(sample_data(ps))
+# get distance matric with robust aitchison
+robust_ait_full <- robust_ait(ps)
 
-# set annotation bar colors
-country_cols <- country_col
-names(country_cols) <- unique(metadata$Country)
-
-farm_cols <- c(
-    "#9e0142", "#d70e17", "#ff595e", "#ff924c",
-    "#efb366", "#e9c46a", "#c5ca30", "#8ab17d", "#2a9d8f",
-    "#287271", "#264653", "#36949d", "#1982c4", "#4267ac", "#565aa0", "#6a4c93"
-)
-names(farm_cols) <- unique(metadata$farm_number)
-
-stage_cols <- stage_col
-names(stage_cols) <- unique(metadata$sampling_stage)
-
-# create named list with colours for annotation bars
-col_list <- list(farm_number = farm_cols, Country = country_cols, sampling_stage = stage_cols)
-
-# create heatmap with built in save function
-abundance_heatmap_generation(
+# create pcoa plot for country
+corn_pcoa <- PCoA_plot_generation(
     physeq_obj = ps,
-    tax_level = "Species",
-    top_taxa = 20,
-    annotation_vec = c("Country", "farm_number", "sampling_stage"),
-    file_name = "figure_S6.png",
-    height = 250,
-    width = 900,
-    plot_title = "Top 20 abundant species",
-    annotation_color_list = col_list
+    dist = robust_ait_full,
+    fill_var = "feed_corn",
+    shape_vector = c(21, 23),
+    color_vector = probiotic_col,
+    label_vector = c("corn" = "corn, n = 187", "0" = "No corn, n = 202"),
+    plt_title = "",
+    legend_title = "Corn in feed",
+    legend_pos = c(0.89, 0.07)
+)
+
+# add tag and title
+corn_pcoa <- corn_pcoa + labs(tag = "A) Corn in Feed") + theme(plot.tag.position = c(0.55, 0.98))
+
+# create pcoa plot for sampling stage
+soy_pcoa <- PCoA_plot_generation(
+    physeq_obj = ps,
+    dist = robust_ait_full,
+    fill_var = "feed_soy",
+    shape_vector = c(21, 23),
+    color_vector = probiotic_col,
+    label_vector = c("soy" = "soy, n = 224", "0" = "No soy, n = 165"),
+    plt_title = "",
+    legend_title = "Soy in feed",
+    legend_pos = c(0.89, 0.07)
+)
+# add tag and title
+soy_pcoa <- soy_pcoa + labs(tag = "B) Soy in Feed") + theme(plot.tag.position = c(0.55, 0.98))
+
+# combine into one plot
+combined <- (corn_pcoa + soy_pcoa)
+
+# save plot
+ggsave(
+    filename = "Figures/Figure_S6.png",
+    plot(combined),
+    height = 300,
+    width = 550,
+    units = "mm"
 )

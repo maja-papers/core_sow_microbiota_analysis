@@ -1,57 +1,48 @@
-library(patchwork)
-source("code/Functions/PCoA_plot.R")
-source("code/Functions/dist_utils.R")
+source("code/Functions/plot_utils.R")
+source("code/Functions/heatmap.R")
 
-# get phyloseq obj
+# get phyloseq object
 load("data/physeq_objects_filt0.1.RData")
 
-# get distance matric with robust aitchison
-robust_ait_full <- robust_ait(ps)
+# get metadata from phyloseq object
+metadata <- data.frame(sample_data(ps))
 
-# create pcoa plot for parity
-parity_pcoa <- PCoA_plot_generation(
-    physeq_obj = ps,
-    dist = robust_ait_full,
-    fill_var = "parity_index",
-    shape_vector = rep(c(21), 5),
-    color_vector = universal_colors_10[c(3, 4, 6, 9, 10)],
-    label_vector = c("1" = "1, n=117", "2" = "2, n=66", "3" = "3, n=69", "4" = "4, n=61", ">5" = ">5, n=85"),
-    plt_title = "",
-    legend_title = "Parity",
-    legend_pos = c(0.90, 0.10)
+# set annotation bar colors
+country_cols <- country_col
+names(country_cols) <- unique(metadata$Country)
+
+farm_cols <- c(
+    "#9e0142", "#d70e17", "#ff595e", "#ff924c",
+    "#efb366", "#e9c46a", "#c5ca30", "#8ab17d", "#2a9d8f",
+    "#287271", "#264653", "#36949d", "#1982c4", "#4267ac", "#565aa0", "#6a4c93"
+)
+names(farm_cols) <- unique(metadata$farm_number)
+
+# make named list for colors
+col_list <- list(farm_number = farm_cols, Country = country_cols)
+
+# create heatmap for top 40 in gestation
+species_top40_gestation <- abundance_heatmap_generation(
+    physeq_obj = ps_gestation,
+    tax_level = "Species",
+    top_taxa = 40,
+    annotation_vec = c("Country", "farm_number"),
+    file_name = "figure_S8A.svg",
+    height = 250,
+    width = 550,
+    plot_title = "Top 40 abundant species in gestation",
+    annotation_color_list = col_list
 )
 
-# add tag and title
-parity_pcoa <- parity_pcoa +
-    labs(tag = "A) Parity") +
-    theme(plot.tag.position = c(0.55, 0.98))
-
-# create pcoa plot for probiotics
-probiotics_pcoa <- PCoA_plot_generation(
-    physeq_obj = ps,
-    dist = robust_ait_full,
-    fill_var = "probiotic_any_binary",
-    shape_vector = rep(c(21), 2),
-    color_vector = probiotic_col,
-    label_vector = c("0" = "No, n=229", "1" = "Yes, n=148"),
-    plt_title = "",
-    legend_title = "Probiotic usage",
-    legend_pos = c(0.89, 0.05)
-)
-
-# add tag and title
-probiotics_pcoa <- probiotics_pcoa +
-    labs(tag = "B) Probiotic Usage") +
-    theme(plot.tag.position = c(0.55, 0.98))
-
-# combine into one plot
-combined <- (parity_pcoa + probiotics_pcoa)
-
-# save plot
-ggsave(
-    filename = "Figures/Figure_S8.png",
-    plot(combined),
-    height = 300,
-    width = 500,
-    units = "mm"
+# create heatmap of top 40 of lactation
+species_top40_lactation <- abundance_heatmap_generation(
+    physeq_obj = ps_lactation,
+    tax_level = "Species",
+    top_taxa = 40,
+    annotation_vec = c("Country", "farm_number"),
+    file_name = "figure_S8B.svg",
+    height = 250,
+    width = 550,
+    plot_title = "Top 40 abundant species in lactation",
+    annotation_color_list = col_list
 )

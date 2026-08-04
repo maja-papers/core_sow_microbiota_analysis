@@ -1,93 +1,55 @@
 library(patchwork)
-library(vegan)
-library(otuSummary)
-source("code/Functions/box_plot_utils.R")
-source("code/Functions/physeq_utils.R")
-source("code/Functions/plot_utils.R")
-source("code/Functions/differential_abundance.R")
+source("code/Functions/PCoA_plot.R")
+source("code/Functions/dist_utils.R")
 
-# get phyloseq object
+# get phyloseq obj
 load("data/physeq_objects_filt0.1.RData")
 
-# Plot A)
-# get sample data and otu counts from phyloseq obj
-metadata <- data.frame(sample_data(ps))
-otu_counts <- data.frame(otu_table(ps))
+# get distance matric with robust aitchison
+robust_ait_full <- robust_ait(ps)
 
-# set seed and rarefy to the size of smallest sample
-set.seed(238)
-min_sample_size <- min(colSums(otu_counts))
-otu_counts_rarefied <- vegan::rrarefy(t(otu_counts), sample = min_sample_size)
-
-# calculate alpha diversity measures
-alpha_all <- otuSummary::alphaDiversity(otu_counts_rarefied, siteInCol = FALSE)
-
-# add observed and shannon diversity measures to the metadata
-metadata$alpha_observed <- alpha_all$allBio$observed
-metadata$alpha_shannon <- alpha_all$allBio$shannon
-
-# plot shannon data
-shannon_plt <- box_plotting_empty_fill(
-    metadata = metadata,
-    x = "sampling_stage",
-    y = "alpha_shannon",
-    x_label = "",
-    y_label = "Shannon's diversity index",
-    color_vector = "c(stage_col)"
+# create pcoa plot for country
+country_pcoa <- PCoA_plot_generation(
+    physeq_obj = ps,
+    dist = robust_ait_full,
+    fill_var = "Country",
+    shape_vector = c(1, 24, 22, 23, 21, 25),
+    color_vector = country_col,
+    label_vector = c(Denmark = "Denmark, n=46, farms=2", Spain = "Spain, n=93,
+                                    farms=4", Netherlands = "Netherlands, n=96, farms=4", France = "France, n=58,
+                                    farms=2", UK = "UK, n=84, farms=3", Germany = "Germany, n=24, farms=1"),
+    plt_title = "",
+    legend_title = "Country",
+    legend_pos = c(0.87, 0.11)
 )
 
-# plot observed
-observed_plt <- box_plotting_empty_fill(
-    metadata = metadata,
-    x = "sampling_stage",
-    y = "alpha_observed",
-    x_label = "",
-    y_label = "Observed OTUs",
-    color_vector = "c(stage_col)"
+# add tag and title
+country_pcoa <- country_pcoa + labs(tag = "A) Country") + theme(plot.tag.position = c(0.55, 0.98))
+
+# create pcoa plot for sampling stage
+sampling_pcoa <- PCoA_plot_generation(
+    physeq_obj = ps,
+    dist = robust_ait_full,
+    fill_var = "sampling_stage",
+    shape_vector = c(21, 24),
+    color_vector = stage_col,
+    label_vector = c(L21 = "Lactation day 21, n=197", G109 = "Gestation day 109, n=204"),
+    plt_title = "",
+    legend_title = "Stage in reproductive cycle",
+    legend_pos = c(0.85, 0.05)
 )
 
-# Plot B)
-# aglommerate in species level
-ps_species <- phyloseq::tax_glom(ps, "Species")
+# add tag and title
+sampling_pcoa <- sampling_pcoa + labs(tag = "B) Stage in Reproductive Cycle") + theme(plot.tag.position = c(0.55, 0.98))
 
-# run differential analysis on sampling stage taking Country into account
-sampling_country <- ancom_2groups(
-    physeq_obj = ps_species,
-    formula = "Country + sampling_stage",
-    group = "sampling_stage",
-    positive_direction = "DA in lactation",
-    negative_direction = "DA in gestation",
-    rank = "Species"
-)
-
-# plot relative abunance of DA species
-DA_rabu_sampling_stage <- rabu_with_DA(
-    DA_res = sampling_country,
-    lfc_col = "lfc_sampling_stageL21",
-    predictor = "sampling_stage",
-    val1 = "L21",
-    val = "G109",
-    filt_threshold = 0.005,
-    colors = stage_col,
-    physeq_obj = ps_species,
-    legend_title = "Sampling stage"
-)
-
-
-# combine plots
-shannon_plt <- shannon_plt + labs(tag = "A") + theme(plot.tag = element_text(size = 32, face = "plain"))
-observed_plt <- observed_plt
-
-DA_rabu_sampling_stage <- DA_rabu_sampling_stage + labs(tag = "B")
-
-alpha_part <- shannon_plt | observed_plt
-combined_plots <- ((shannon_plt | observed_plt) | DA_rabu_sampling_stage) + plot_layout(widths = c(0.15, 0.15, 0.65))
+# combine into one plot
+combined <- (country_pcoa + sampling_pcoa)
 
 # save plot
 ggsave(
-    file = "Figures/figure2.png",
-    plot = combined_plots,
-    height = 400,
-    width = 750,
+    filename = "Figures/Figure2.png",
+    plot(combined),
+    height = 300,
+    width = 550,
     units = "mm"
 )
