@@ -15,9 +15,7 @@ country_pcoa <- PCoA_plot_generation(
     fill_var = "Country",
     shape_vector = c(1, 24, 22, 23, 21, 25),
     color_vector = country_col,
-    label_vector = c(Denmark = "Denmark, n=46, farms=2", Spain = "Spain, n=93,
-                                    farms=4", Netherlands = "Netherlands, n=96, farms=4", France = "France, n=58,
-                                    farms=2", UK = "UK, n=84, farms=3", Germany = "Germany, n=24, farms=1"),
+    label_vector = c(Denmark = "Denmark, n=46, farms=2", Spain = "Spain, n=93, farms=4", Netherlands = "Netherlands, n=96, farms=4", France = "France, n=58, farms=2", UK = "UK, n=84, farms=3", Germany = "Germany, n=24, farms=1"),
     plt_title = "",
     legend_title = "Country",
     legend_pos = c(0.87, 0.11)
